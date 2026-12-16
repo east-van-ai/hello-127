@@ -5,7 +5,7 @@ import io
 import unittest
 from unittest import mock
 
-from hello_127 import args, cli, cli_query, cli_tunnel, launch, wire
+from hello_127 import args, cli, cli_ollama_query, cli_tunnel, launch, wire
 
 
 def run_cli(*argv):
@@ -700,13 +700,13 @@ class ConnectTest(unittest.TestCase):
 
     def test_default_is_ollama(self):
         """No --connect dials 127.0.0.1:11434."""
-        with mock.patch.object(cli_query, "run") as run:
+        with mock.patch.object(cli_ollama_query, "run") as run:
             run_cli("ollama-query", "docker", "h127")
         self.assertEqual(run.call_args.args[2].connect, args.Endpoint("127.0.0.1", 11434))
 
     def test_reaches_the_action(self):
         """ADDRESS:PORT reaches the query as an Endpoint."""
-        with mock.patch.object(cli_query, "run") as run:
+        with mock.patch.object(cli_ollama_query, "run") as run:
             code, _, _ = run_cli(
                 "ollama-query", "docker", "h127", "--connect", "127.0.0.2:80"
             )
@@ -715,7 +715,7 @@ class ConnectTest(unittest.TestCase):
 
     def test_off_loopback(self):
         """An address off loopback is a bad value, exit 2."""
-        with mock.patch.object(cli_query, "run") as run:
+        with mock.patch.object(cli_ollama_query, "run") as run:
             code, _, err = run_cli(
                 "ollama-query", "docker", "h127", "--connect", "10.0.0.5:80"
             )
@@ -725,7 +725,7 @@ class ConnectTest(unittest.TestCase):
 
     def test_stray_word_after_the_flag(self):
         """A bare word behind --connect's value is a stray, before anything runs."""
-        with mock.patch.object(cli_query, "run") as run:
+        with mock.patch.object(cli_ollama_query, "run") as run:
             code, _, err = run_cli(
                 "ollama-query", "docker", "h127", "--connect", "127.0.0.1:80", "extra"
             )
@@ -739,14 +739,14 @@ class QueryLanguagesTest(unittest.TestCase):
 
     def refused(self, *flags):
         """Run the query's grammar with `flags`, and return (code, stderr)."""
-        with mock.patch.object(cli_query, "run") as run:
+        with mock.patch.object(cli_ollama_query, "run") as run:
             code, _, err = run_cli("ollama-query", "docker", "h127", *flags)
         run.assert_not_called()
         return code, err
 
     def languages(self, *flags):
         """Run the query's grammar with `flags`, and return the languages it reached."""
-        with mock.patch.object(cli_query, "run") as run:
+        with mock.patch.object(cli_ollama_query, "run") as run:
             code, _, err = run_cli("ollama-query", "docker", "h127", *flags)
         self.assertEqual(code, cli.EXIT_OK, err)
         return run.call_args.args[2].languages
@@ -778,7 +778,7 @@ class QueryLanguagesTest(unittest.TestCase):
         code, err = self.refused("--languages", "node", "extra")
         self.assertEqual(code, cli.EXIT_ERROR)
         self.assertIn("ollama-query takes nothing after CONTAINER: 'extra'", err)
-        self.assertIn(f"Usage: {cli_query.USAGE}", err)
+        self.assertIn(f"Usage: {cli_ollama_query.USAGE}", err)
 
     def test_node_runs_node(self):
         """--languages node checks node, then runs query.js with `node -e`."""
@@ -852,11 +852,11 @@ class OllamaQueryGrammarTest(unittest.TestCase):
         code, _, err = run_cli("ollama-query", "docker")
         self.assertEqual(code, cli.EXIT_ERROR)
         self.assertIn("ollama-query needs both RUNTIME and CONTAINER", err)
-        self.assertIn(f"Usage: {cli_query.USAGE}", err)
+        self.assertIn(f"Usage: {cli_ollama_query.USAGE}", err)
 
     def test_stray_word(self):
         """A word past CONTAINER is refused before anything runs."""
-        with mock.patch.object(cli_query, "run") as run:
+        with mock.patch.object(cli_ollama_query, "run") as run:
             code, _, err = run_cli("ollama-query", "docker", "h127", "extra")
         self.assertEqual(code, cli.EXIT_ERROR)
         self.assertIn("ollama-query takes nothing after CONTAINER: 'extra'", err)
@@ -864,7 +864,7 @@ class OllamaQueryGrammarTest(unittest.TestCase):
 
     def test_full_invocation_reaches_the_action(self):
         """Both slots filled runs the query with them, in order."""
-        with mock.patch.object(cli_query, "run") as run:
+        with mock.patch.object(cli_ollama_query, "run") as run:
             code, _, _ = run_cli("ollama-query", "docker", "h127")
         self.assertEqual(code, cli.EXIT_OK)
         self.assertEqual(run.call_args.args[:2], ("docker", "h127"))

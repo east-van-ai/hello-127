@@ -3,6 +3,7 @@
 import json
 import shutil
 import socket
+import struct
 import subprocess
 import sys
 import threading
@@ -55,8 +56,29 @@ def free_port():
         return probe.getsockname()[1]
 
 
-def run_query(port, language="python", python=sys.executable):
-    """Run the query program in `language` against 127.0.0.1:port, and return it."""
+def read_request(connection):
+    """Read one whole HTTP request, headers and body, so a close leaves nothing unread."""
+    data = b""
+    while b"\r\n\r\n" not in data:
+        data += connection.recv(65536)
+    head, _, body = data.partition(b"\r\n\r\n")
+    length = 0
+    for line in head.split(b"\r\n")[1:]:
+        name, _, value = line.partition(b":")
+        if name.strip().lower() == b"content-length":
+            length = int(value)
+    while len(body) < length:
+        body += connection.recv(65536)
+
+
+def reset(connection):
+    """Close with SO_LINGER at zero seconds, which sends a reset, not a clean end."""
+    connection.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, struct.pack("ii", 1, 0))
+    connection.close()
+
+
+def query_command(port, language="python", python=sys.executable):
+    """Return the command that runs the query program in `language` against port."""
     program = launch.source(query, "ask", "127.0.0.1", port, language=language)
     if language == "node":
         command = [NODE, "-e", program]
@@ -70,6 +92,12 @@ def run_query(port, language="python", python=sys.executable):
         command = [BUSYBOX, "sh", "-c", program]
     else:
         command = [python, "-c", program]
+    return command
+
+
+def run_query(port, language="python", python=sys.executable):
+    """Run the query program in `language` against 127.0.0.1:port, and return it."""
+    command = query_command(port, language, python)
     return subprocess.run(command, capture_output=True, timeout=10)
 
 
@@ -89,6 +117,24 @@ class QueryTest(unittest.TestCase):
         self.addCleanup(server.server_close)
         self.addCleanup(server.shutdown)
         return server.server_address[1]
+
+    def one_connection(self, handle):
+        """Listen on a free port, pass its first connection to `handle` in a thread.
+
+        Return the port. The listener closes when the test ends.
+        """
+        listener = socket.socket()
+        listener.bind(("127.0.0.1", 0))
+        listener.listen()
+        self.addCleanup(listener.close)
+
+        def accept():
+            """Take one connection and hand it over."""
+            connection, _ = listener.accept()
+            handle(connection)
+
+        threading.Thread(target=accept, daemon=True).start()
+        return listener.getsockname()[1]
 
     def test_streams_the_answer(self):
         """The parts print in order, then a newline, exit 0."""
@@ -142,24 +188,69 @@ class QueryTest(unittest.TestCase):
 
     def test_connection_closed_without_answer(self):
         """A tunnel whose dial failed closes the connection: one line, exit 1."""
-        with socket.socket() as closer:
-            closer.bind(("127.0.0.1", 0))
-            closer.listen()
-            port = closer.getsockname()[1]
 
-            def accept_and_close():
-                """Take one connection, read the request, and close it unanswered."""
-                connection, _ = closer.accept()
-                connection.recv(65536)
-                connection.close()
+        def close(connection):
+            """Read the whole request, then close cleanly, unanswered."""
+            read_request(connection)
+            connection.close()
 
-            threading.Thread(target=accept_and_close, daemon=True).start()
-            query = self.ask(port)
+        query = self.ask(self.one_connection(close))
         self.assertEqual(query.returncode, 1)
         self.assertEqual(
             query.stderr.decode(),
             "hello-127: the tunnel closed the connection. "
             "Is Ollama running on the Mac?\n",
+        )
+
+    def test_connection_reset_without_answer(self):
+        """A reset in place of a clean close prints the same line, exit 1."""
+
+        def close(connection):
+            """Read the whole request, then reset the connection, unanswered."""
+            read_request(connection)
+            reset(connection)
+
+        query = self.ask(self.one_connection(close))
+        self.assertEqual(query.returncode, 1)
+        self.assertEqual(
+            query.stderr.decode(),
+            "hello-127: the tunnel closed the connection. "
+            "Is Ollama running on the Mac?\n",
+        )
+
+    def test_reset_mid_answer(self):
+        """A reset after the first part prints that part, then the cut-off line."""
+        printed = threading.Event()
+
+        def answer_then_reset(connection):
+            """Send the headers and one part, and reset once the part is printed."""
+            read_request(connection)
+            part = json.dumps({"message": {"content": "Hello "}}) + "\n"
+            connection.sendall(
+                b"HTTP/1.0 200 OK\r\nContent-Type: application/x-ndjson\r\n\r\n"
+                + part.encode()
+            )
+            printed.wait(10)
+            reset(connection)
+
+        port = self.one_connection(answer_then_reset)
+        command = query_command(port, self.LANGUAGE)
+        with subprocess.Popen(
+            command, stdout=subprocess.PIPE, stderr=subprocess.PIPE
+        ) as process:
+            seen = b""
+            while b"Hello " not in seen:
+                chunk = process.stdout.read1(65536)
+                if not chunk:
+                    break
+                seen += chunk
+            printed.set()
+            rest, stderr = process.communicate(timeout=10)
+        self.assertEqual(process.returncode, 1)
+        self.assertEqual(seen + rest, b"Hello \n")
+        self.assertEqual(
+            stderr.decode(),
+            "hello-127: the answer was cut off before Ollama finished it\n",
         )
 
     def test_model_missing(self):
@@ -226,6 +317,7 @@ class PerlQueryTest(QueryTest):
     test_streams_the_answer = None
     test_cut_off_answer = None
     test_error_mid_answer = None
+    test_reset_mid_answer = None
     test_model_missing = None
     test_on_python_floor = None
 
@@ -264,6 +356,7 @@ class BusyBoxQueryTest(QueryTest):
     test_streams_the_answer = None
     test_cut_off_answer = None
     test_error_mid_answer = None
+    test_reset_mid_answer = None
     test_model_missing = None
     test_on_python_floor = None
     test_ollama_is_running = PerlQueryTest.test_ollama_is_running

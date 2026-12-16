@@ -3,7 +3,8 @@
 
 https://github.com/east-van-ai/hello-127
 
-Asks Ollama one question from inside a running container, and prints the
+A built-in check for one example tunnel, to Ollama on the Mac. It asks
+Ollama one question from inside a running container, and prints the
 answer as it streams. The program runs in the container and dials
 127.0.0.1:11434, or the loopback ADDRESS:PORT given to --connect, so it
 reaches Ollama only through a running `tunnel` listening there.
@@ -34,7 +35,7 @@ import subprocess
 
 from hello_127 import errors, launch, query, shared
 
-HELP = "ask Ollama one question from inside a container, through the tunnel"
+HELP = "a built-in check: ask Ollama one fixed question through the tunnel"
 USAGE = (
     "hello-127 ollama-query RUNTIME CONTAINER [--connect ADDRESS:PORT] [--languages LIST]"
 )

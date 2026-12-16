@@ -62,7 +62,7 @@ uv tool install hello-127
 
 It needs [uv](https://docs.astral.sh/uv/), which also fetches its Python.
 Or install it with pipx, which uses a Python already on the Mac. That
-Python must be 3.14 or newer, or the install refuses.
+Python must be 3.10 or newer, or the install refuses.
 
 ```bash
 pipx install hello-127

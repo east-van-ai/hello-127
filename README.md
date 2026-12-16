@@ -13,7 +13,8 @@ An agent works in `h127`, a container with `--network none`. It asks Ollama
 on the Mac's `127.0.0.1:11434` for help, as if Ollama ran right beside it.
 It serves the app it is building on its own `127.0.0.1:8000`. You open that
 app at `127.0.0.1:8080` on the Mac. Swap `docker` for `container`, and the
-same command runs on Apple Container.
+same command runs on Apple Container. Ollama is the example. The tunnel
+carries any TCP service on loopback.
 
 Simple is the point:
 
@@ -35,7 +36,7 @@ tells the agent when to use the tunnel and how, before it reaches for
 - A Mac.
 - [uv](https://docs.astral.sh/uv/), which installs hello-127 and fetches
   its Python. Or [pipx](https://pipx.pypa.io/), which runs on a Python
-  already there, and that Python must be 3.14 or newer.
+  already there, and that Python must be 3.10 or newer.
 - [Docker Desktop](https://www.docker.com/products/docker-desktop/), or
   another Docker engine: Colima, OrbStack, or Podman. Or
   [Apple Container](https://github.com/apple/container).
@@ -352,10 +353,11 @@ hello-127: inside: listening on 127.0.0.1:11434
 
 ### Chat from inside the container
 
-In the second terminal, run `ollama-query`, hello-127's sidekick. It runs
-a small Python program in the container with `docker exec`. The program
-asks Cohere's Tiny Aya one fixed question at 127.0.0.1:11434 and prints
-the answer as it streams. It knows nothing else about the Mac.
+In the second terminal, run `ollama-query`, a built-in check for this
+example. It runs a small Python program in the container with
+`docker exec`. The program asks Cohere's Tiny Aya one fixed question at
+127.0.0.1:11434 and prints the answer as it streams. It knows nothing
+else about the Mac.
 
 ```bash
 hello-127 ollama-query docker h127

@@ -2,6 +2,17 @@
 
 ## [Unreleased]
 
+## [0.2.3] - 2026-12-16
+
+### Changed
+
+- hello-127 installs on Python 3.10 or newer, down from 3.14. CI tests 3.10 to 3.15.
+- The help pages and README call `ollama-query` a built-in check for one example.
+
+### Fixed
+
+- `ollama-query` in a Python container prints one line, not a traceback, on a reset.
+
 ## [0.2.2] - 2026-11-05
 
 ### Added

@@ -5,7 +5,7 @@ import sys
 from collections import namedtuple
 from importlib import metadata
 
-from hello_127 import cli_languages, cli_query, cli_tunnel, launch
+from hello_127 import cli_languages, cli_ollama_query, cli_tunnel, launch
 
 PROG = "hello-127"
 
@@ -200,8 +200,8 @@ def add_ollama_query(subparsers):
     query = add_runtime_slots(
         subparsers.add_parser(
             "ollama-query",
-            help=cli_query.HELP,
-            usage=cli_query.USAGE,
+            help=cli_ollama_query.HELP,
+            usage=cli_ollama_query.USAGE,
             allow_abbrev=False,
         )
     )
@@ -234,7 +234,12 @@ def build_parser():
     parser = argparse.ArgumentParser(
         prog=PROG,
         usage="\n       ".join(
-            [cli_tunnel.USAGE, cli_query.USAGE, cli_languages.USAGE, f"{PROG} version"]
+            [
+                cli_tunnel.USAGE,
+                cli_ollama_query.USAGE,
+                cli_languages.USAGE,
+                f"{PROG} version",
+            ]
         ),
         epilog=PATHS,
         formatter_class=argparse.RawDescriptionHelpFormatter,

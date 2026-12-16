@@ -9,12 +9,13 @@
         hello-127
 
 Carries TCP over a container's standard streams, so a container with no
-network reaches Ollama on the Mac's 127.0.0.1. With `tunnel --out`, a
-helper inside listens on a loopback port, and this side dials Ollama for
-every connection it reports. `tunnel --in` runs the other way, from the
-Mac into the container.
-Reach for `tunnel`, then `ollama-query` to try it. `languages` lists which
-helper languages a container can run.
+network reaches a service on the Mac's 127.0.0.1, such as Ollama. With
+`tunnel --out`, a helper inside listens on a loopback port, and this side
+dials the Mac's service for every connection it reports. `tunnel --in`
+runs the other way, from the Mac into the container.
+Reach for `tunnel`. `ollama-query` is a built-in check for one example,
+a tunnel to Ollama. `languages` lists which helper languages a container
+can run.
 
 Run a command with nothing after it for its own page.
 
@@ -31,7 +32,7 @@ exit codes:
 import sys
 from collections import namedtuple
 
-from hello_127 import args, cli_languages, cli_query, cli_tunnel, errors
+from hello_127 import args, cli_languages, cli_ollama_query, cli_tunnel, errors
 
 # argparse exits 2 itself, so EXIT_ARGPARSE never returns through main.
 EXIT_OK = 0
@@ -63,10 +64,10 @@ COMMANDS = {
         cli_tunnel.missing,
     ),
     "ollama-query": Command(
-        lambda: command_page(cli_query, args.add_ollama_query),
-        cli_query.USAGE,
-        cli_query.SLOTS,
-        lambda paths, parsed: cli_query.run(*paths, parsed),
+        lambda: command_page(cli_ollama_query, args.add_ollama_query),
+        cli_ollama_query.USAGE,
+        cli_ollama_query.SLOTS,
+        lambda paths, parsed: cli_ollama_query.run(*paths, parsed),
     ),
     "languages": Command(
         lambda: command_page(cli_languages, args.add_languages),

@@ -6,13 +6,17 @@ import shlex
 import unittest
 from unittest import mock
 
-from hello_127 import cli, cli_languages, cli_query, cli_tunnel, launch
+from hello_127 import cli, cli_languages, cli_ollama_query, cli_tunnel, launch
 
 from tests.test_cli import run_cli
 
 SKILL = pathlib.Path(__file__).resolve().parent.parent / "skills" / "hello-127" / "SKILL.md"
 
-RUNS = {"tunnel": cli_tunnel, "ollama-query": cli_query, "languages": cli_languages}
+RUNS = {
+    "tunnel": cli_tunnel,
+    "ollama-query": cli_ollama_query,
+    "languages": cli_languages,
+}
 
 
 def skill_text():

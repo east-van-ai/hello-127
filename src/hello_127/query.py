@@ -25,6 +25,8 @@ def ask(address, port):
 
     The answer counts as finished only at Ollama's `done` line. A stream that ends
     before it fails, since `http.client` ends quietly when a cut falls between chunks.
+    A reset counts as a close: `RemoteDisconnected`, the clean close before an answer,
+    is a `ConnectionResetError` too.
     """
     url = f"http://{address}:{port}/api/chat"
     body = json.dumps(
@@ -38,7 +40,7 @@ def ask(address, port):
         if isinstance(error.reason, ConnectionRefusedError):
             fail(f"nothing answers on {address}:{port} here. Is the tunnel running?")
         fail(f"cannot reach {address}:{port}: {error.reason}")
-    except http.client.RemoteDisconnected:
+    except ConnectionResetError:
         fail("the tunnel closed the connection. Is Ollama running on the Mac?")
     with reply:
         try:
@@ -51,7 +53,7 @@ def ask(address, port):
                 if part.get("done"):
                     print()
                     return
-        except http.client.IncompleteRead:
+        except (http.client.IncompleteRead, ConnectionResetError):
             pass
     print()
     fail("the answer was cut off before Ollama finished it")
